@@ -13,78 +13,9 @@ Principais responsabilidades:
 
 ## Arquitetura
 
-```
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                                                                             │
-│                              ┌──────────────┐                               │
-│                              │   Cliente    │                               │
-│                              │ Mobile / Web │                               │
-│                              └──────┬───────┘                               │
-│                                     │                                       │
-│                                     │ HTTPS                                 │
-│                                     ▼                                       │
-│                         ┌───────────────────────┐                           │
-│                         │    API Gateway        │                           │
-│                         │ • Auth validation     │                           │
-│                         │ • Rate limiting       │                           │
-│                         │ • Routing & WAF       │                           │
-│                         └──────────┬────────────┘                           │
-│                                    │                                        │
-│                                    │ JWT validado                           │
-│                                    ▼                                        │
-│          ┌────────────────────────────────────────────────────┐             │
-│          │         USER SERVICE (NestJS)                      │             │
-│          │                                                    │             │
-│          │  ┌──────────────────┐  ┌─────────────────────┐     │             │
-│          │  │   Controllers    │  │    Services         │     │             │
-│          │  │                  │  │ • Auth              │     │             │
-│          │  │ • POST /users    │  │ • Users             │     │             │
-│          │  │ • GET /users/me  │  │ • S3 (presigned)    │     │             │
-│          │  │ • PATCH /me      │  │ • Kafka (events)    │     │             │
-│          │  │ • POST /profile  │  │                     │     │             │
-│          │  └────────┬─────────┘  └──────┬──────────────┘     │             │
-│          │           │                   │                    │             │
-│          │           └───────────────────┼──────────────┐     │             │
-│          │                               ▼              │     │             │
-│          │                   ┌──────────────────────┐   │     │             │
-│          │                   │   Repository         │   │     │             │
-│          │                   │   (TypeORM)          │   │     │             │
-│          │                   └──────────┬───────────┘   │     │             │
-│          │                              │               │     │             │
-│          └──────────────────────────────┼───────────────┘     │             │
-│                                         │                     │             │
-│                  ┌──────────────────────┼─────────────────────┐             │
-│                  │                      │                     │             │
-│                  ▼                      ▼                     ▼             │
-│           ┌──────────────┐       ┌────────────┐   ┌──────────────┐          │
-│           │  PostgreSQL  │       │ AWS S3     │   │ Kafka Broker │          │
-│           │  (Users DB)  │       │ (Imagens)  │   │ (Events)     │          │
-│           └──────────────┘       └────────────┘   └──────┬───────┘          │
-│                                                            │                │
-│                                          ┌─────────────────┴──────┐         │
-│                                          │                        │         │
-│                                          ▼                        ▼         │
-│                                    ┌───────────────┐      ┌──────────────┐  │
-│                                    │ Ride Service  │      │Rating Service│  │
-│                                    │ (consome      │      │(consome      │  │
-│                                    │ user.created) │      │eventos)      │  │
-│                                    └───────────────┘      └──────────────┘  │
-│                                                                             │
-│                          ┌─────────────────────────────────────────┐        │
-│                          │     Notification Service                │        │
-│                          │     (consome user.created)              │        │
-│                          └─────────────────────────────────────────┘        │
-│                                                                             │
-└─────────────────────────────────────────────────────────────────────────────┘
-```
+O **User Service** opera como um microsserviço centralizado dentro de uma arquitetura de microsserviços maior. Recebe requisições do **API Gateway** (que valida autenticação, aplica rate-limiting e políticas de segurança), executa lógica de negócio (autenticação, CRUD de usuários, geração de URLs pré-assinadas), persiste dados em **PostgreSQL**, publica eventos em **Kafka** para desacoplamento, e integra com **AWS S3** para armazenamento de imagens.
 
-### Componentes-chave
-
-- API Gateway: valida tokens, aplica políticas, roteia tráfego para o User Service.
-- User Service: NestJS module que expõe endpoints REST e encapsula a lógica de negócio.
-- TypeORM + PostgreSQL: persistência relacional dos usuários (UUIDs, índices em e-mail/phone).
-- Kafka: mecanismo de mensageria para eventos de domínio (desacoplamento entre serviços).
-- S3: armazenamento de imagens com upload direto do cliente via presigned URLs.
+![Arquitetura do User Service](./docs/architecture.png)
 
 ## Execução em Kubernetes (EKS) — visão operacional
 
